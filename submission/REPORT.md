@@ -69,7 +69,17 @@ Với tenant_burst = 5 (5 token/bucket), tỉ lệ request của shop thành cô
 
 Do vậy, con số được chốt là `tenant_rate_per_s = 7` và `tenant_burst = 3`.
 
-**C2.** 503 sớm so với xếp hàng, số `shop`/`noisy` trước và sau: _(điền)_
+**C2.** 503 sớm so với xếp hàng, số `shop`/`noisy` trước và sau:
+
+| Lượt đo                              | `shop.good_rate` | `shop` p95 TTFT | `noisy.good_rate` | `noisy` p95 TTFT |
+|--------------------------------------|-----------------:|----------------:|------------------:|-----------------:|
+| Mốc ban đầu                          |    8/36 (22,22%) |     10.063,7 ms |    26/305 (8,52%) |      10.643,2 ms |
+| Chỉ bật bucket, rate 7 và burst 3    |     36/36 (100%) |        266,2 ms |   72/305 (23,61%) |         162,6 ms |
+| Cùng bucket, thêm `max_inflight = 7` |     36/36 (100%) |        162,9 ms |   70/305 (22,95%) |         158,1 ms |
+
+Khi provider đã bận, nhận thêm request làm hàng đợi dài hơn. Request có thể chờ quá 800 ms rồi vẫn trả HTTP 200, nhưng lúc đó đã trượt mục tiêu TTFT. Trả 503 sớm chặn request trước khi nó vào hàng đợi provider, giúp giảm thời gian chờ cho các request được nhận.
+
+Với ngưỡng 7, log có thêm 2 request noisy nhận 503 với reason="shed" và attempts=0, bên cạnh 233 noisy khác bị từ chối với lỗi 429. shop không bị shed và vẫn có 36/36 request đạt hạn. Chỉ số p95 TTFT giảm hẳn ở ngưỡng này.
 
 **C3.** Token bucket khi có nhiều replica và bản production: _(điền)_
 

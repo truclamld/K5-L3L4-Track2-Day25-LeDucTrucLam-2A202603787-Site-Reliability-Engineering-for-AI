@@ -22,7 +22,7 @@ CONFIG = {
     "fallback_model": "fallback-small",          # e.g. "fallback-small"; None = no fallback
     "max_attempts": 5,               # total tries per model (1 = no retry)
     "request_timeout_s": 10.0,       # per provider call
-    "max_inflight": 1000,            # gateway concurrency cap (C)
+    "max_inflight": 7,            # gateway concurrency cap (C)
     "tenant_rate_per_s": 7,     # token-bucket refill per tenant, requests/s (C)
     "tenant_burst": 3,            # token-bucket capacity per tenant (C)
     "breaker_failure_threshold": 5,  # consecutive failures that open the breaker (B)
@@ -150,7 +150,10 @@ def should_shed(inflight: int, recent_p95_ttft_ms: float | None) -> bool:
     `inflight` = requests currently inside the gateway; `recent_p95_ttft_ms` =
     p95 TTFT of the last ~50 completed requests (None until enough data).
     TODO: shed on CONFIG["max_inflight"] and/or on latency."""
-    return False
+    if inflight >= CONFIG["max_inflight"]:
+        return True
+    else:
+        return False
 
 
 def now() -> float:
