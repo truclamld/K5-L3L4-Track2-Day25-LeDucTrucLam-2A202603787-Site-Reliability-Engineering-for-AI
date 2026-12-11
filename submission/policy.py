@@ -19,8 +19,8 @@ import time
 # --------------------------------------------------------------------------
 CONFIG = {
     "primary_model": "main-large",
-    "fallback_model": None,          # e.g. "fallback-small"; None = no fallback
-    "max_attempts": 1,               # total tries per model (1 = no retry)
+    "fallback_model": "fallback-small",          # e.g. "fallback-small"; None = no fallback
+    "max_attempts": 5,               # total tries per model (1 = no retry)
     "request_timeout_s": 10.0,       # per provider call
     "max_inflight": 1000,            # gateway concurrency cap (C)
     "tenant_rate_per_s": 1000.0,     # token-bucket refill per tenant, requests/s (C)
@@ -40,12 +40,20 @@ def backoff_delay(attempt: int, retry_after_s: float | None, rng: random.Random)
     else None. TODO: exponential backoff with full jitter, honour retry-after,
     and cap the delay so a retry never blows the TTFT SLO on its own.
     """
-    return 0.0
+    base = 0.001
+    cap = 0.008
+    restrict = min(cap, base * 2**(attempt - 1))
+    delay = rng.uniform(0, restrict)
+    if retry_after_s is None: return delay
+    else: return max(delay, retry_after_s)
 
 
 def is_retryable(status: int) -> bool:
     """Which provider statuses are worth retrying? TODO: decide and justify."""
-    return False
+    if status == 503 or status == 429:
+        return True
+    else:
+        return False
 
 
 # --------------------------------------------------------------------------
@@ -60,12 +68,46 @@ class CircuitBreaker:
         self.failure_threshold = failure_threshold
         self.reset_s = reset_s
         self.state = "closed"
+        self.consecutive_failures = 0
+        self.open_at = 0.0
+        self.thread = None
+        self.lock = threading.Lock()
 
     def allow(self) -> bool:
-        return True
+        with self.lock:
+            if self.state == "closed":
+                return True
+            elif self.state == "open":
+                if now() - self.open_at < self.reset_s:
+                    return False
+                else:
+                    self.state = "half-open"
+                    self.thread = threading.get_ident()
+                    return True
+            else:
+                return False
 
     def record(self, success: bool) -> None:
-        pass
+        with self.lock:
+            if self.state == "closed":
+                if success:
+                    self.consecutive_failures = 0
+                else:
+                    self.consecutive_failures += 1
+                    if self.consecutive_failures >= self.failure_threshold:
+                        self.state = "open"
+                        self.open_at = now()
+            elif self.state == "open":
+                pass
+            else:
+                if threading.get_ident() == self.thread:
+                    if success:
+                        self.consecutive_failures = 0
+                        self.state = "closed"
+                    else:
+                        self.state = "open"
+                        self.open_at = now()
+                    self.thread = None
 
 
 # --------------------------------------------------------------------------

@@ -29,14 +29,33 @@ Tốc độ 300 request/phút => Số request lỗi: 432 x 300 = 129600 request 
 
 **B1.** Bảng trước/sau theo từng hook:
 
-| Thay đổi | errors: success / p95 / amp | outage: success / p95 / amp | ratelimit: success / p95 / amp |
-|---|---|---|---|
-| starter (`results/before/chaos.json`) | _(điền)_ | _(điền)_ | _(điền)_ |
-| _(điền)_ | _(điền)_ | _(điền)_ | _(điền)_ |
+| Thay đổi                                                                                      | errors: success / p95 / amp                         | outage: success / p95 / amp                      | ratelimit: success / p95 / amp                        |
+|-----------------------------------------------------------------------------------------------|-----------------------------------------------------|--------------------------------------------------|-------------------------------------------------------|
+| starter (`results/before/chaos.json`)                                                         | success: 53/69 (76,81%) / p95: 155,5 ms / amp: 1,0× | success: 0/69 (0%) / p95: N/A / amp: 1,0×        | success: 69/81 (85,19%) / p95: 276,0 ms / amp: 1,0×   |
+| `is_retryable`: Thử lại sau lỗi HTTP 503 (`submission/policy.py`)                             | success: 53/69 (76,81%) / p95: 156,5 ms / amp: 1,0× | success: 0/69 (0%) / p95: N/A / amp: 1,0×        | success: 69/81 (85,19%) / p95: 274,8 ms / amp: 1,0×   |
+| `backoff_delay`: Delay 1 khoảng thời gian ngẫu nhiên trước khi thử lại (base = 5s; cap = 10s) | success: 53/69 (76,81%) / p95: 157,6 ms / amp: 1,0× | success: 0/69 (0%) / p95: N/A / amp: 1,0×        | success: 69/81 (85,19%) / p95: 267,6 ms / amp: 1,0×   |
+| `circuit_breaker`: đóng mở quá trình gọi model                                                | success: 53/69 (76,81%) / p95: 157,9 ms / amp: 1,0× | success: 0/69 (0%) / p95: N/A / amp: 0,13×       | success: 69/81 (85,19%) / p95: 274,9 ms / amp: 1,0×   |
+| `backoff_delay`: base = 1 ms; cap = 8 ms; max_attempt = 1                                     | success: 53/69 (76,81%) / p95: 156,2 ms / amp: 1,0× | success: 0/69 (0%) / p95: N/A / amp: 0,13×       | success: 69/81 (85,19%) / p95: 276,5 ms / amp: 1,0×   |
+| `max_attempt`: tăng lên 5 lượt thử lại tối đa                                                 | success: 69/69 (100%) / p95: 201,0 ms / amp: 1,29×  | success: 0/69 (0%) / p95: N/A / amp: 0,435×      | success: 69/81 (85,19%) / p95: 271,4 ms / amp: 1,0×   |
+| `fallback_model`: sử dụng small model (fallback-small) làm backup                             | success: 69/69 (100%) / p95: 201,3 ms / amp: 1,29×  | success: 69/69 (0%) / p95: 71,7 ms / amp: 1,435× | success: 69/81 (85,19%) / p95: 222,1 ms / amp: 1,074× |
 
-**B2.** Status được retry và lý do: _(điền)_
+**B2.** Status được retry và lý do:
 
-**B3.** Đánh đổi `retry-after` với TTFT ở `ratelimit`: _(điền)_
+Việc lựa chọn status 503 là status được retry do đây là lỗi máy chủ tạm thời không kết nối được (do quá tải hoặc do lỗi kết nối), và việc thử lại có thể giúp kết nối trở lại nếu lỗi chỉ là tạm thời. Có thể thấy trên bảng B1 ở việc sau khi tăng số lần được thử lại, tỉ lệ kết nối thành công ở hook error đã thành công 100%, khi các agent bị lỗi 503 đã kết nối lại được.
+
+**B3.** Đánh đổi `retry-after` với TTFT ở `ratelimit`: 
+
+| Chỉ số            | Chỉ retry `503` | Retry `503` và `429` |
+|-------------------|----------------:|---------------------:|
+| `success_rate`    |  69/81 (85,19%) |       79/81 (97,53%) |
+| `good_rate`       |  69/81 (85,19%) |       66/81 (81,48%) |
+| p95 TTFT          |        222,1 ms |           3.148,9 ms |
+| Lượt gọi provider |              87 |                  122 |
+| `amplification`   |          1,074× |               1,506× |
+
+Khi thử cho phép retry với lỗi 429 (too many request do vượt quá rate limit), số lượng request thành công tăng thêm 10 so với đối chứng (chỉ retry 503), nhưng đánh đổi lại là p95 TTFT tăng vọt từ 222,1 ms lên 3148 ms. Điều đó có nghĩa là khả năng kết nối thành công với agent tăng lên nhưng đổi lại là độ trễ cao hơn.
+
+Nếu ưu tiên tốc độ phản hồi, TTFT sẽ là chỉ số được chọn, đánh đổi tỉ lệ thành công. Ngược lại, nếu ưu tiên tỉ lệ trả kết quả thành công, tỉ lệ thành công cần được ưu tiên hơn.
 
 ## Phần C: Công bằng giữa tenant và load shedding
 
