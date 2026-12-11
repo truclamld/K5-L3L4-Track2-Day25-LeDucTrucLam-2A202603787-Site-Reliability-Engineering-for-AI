@@ -6,78 +6,80 @@
   "scenarios": {
     "errors": {
       "requests": 69,
-      "success_rate": 1.0,
-      "good_rate": 1.0,
+      "success_rate": 0.7971,
+      "good_rate": 0.7971,
       "ttft_ms": {
-        "p50": 127.0,
-        "p95": 201.3,
-        "p99": 287.0
+        "p50": 123.2,
+        "p95": 157.9,
+        "p99": 161.1
       },
       "tpot_ms": {
-        "p50": 9.61,
-        "p95": 9.78
+        "p50": 9.73,
+        "p95": 9.88
       },
       "status_codes": {
-        "200": 69
+        "200": 55,
+        "429": 14
       },
       "fallback_share": 0.0,
-      "mean_attempts": 1.29,
-      "provider_calls": 89,
-      "amplification": 1.29,
+      "mean_attempts": 1.029,
+      "provider_calls": 71,
+      "amplification": 1.029,
       "description": "provider answers 503 to 20% of calls"
     },
     "outage": {
       "requests": 69,
-      "success_rate": 1.0,
-      "good_rate": 1.0,
+      "success_rate": 0.7971,
+      "good_rate": 0.7971,
       "ttft_ms": {
-        "p50": 53.1,
-        "p95": 71.7,
-        "p99": 103.5
+        "p50": 53.7,
+        "p95": 74.8,
+        "p99": 82.2
       },
       "tpot_ms": {
         "p50": 4.95,
-        "p95": 5.06
+        "p95": 5.03
       },
       "status_codes": {
-        "200": 69
+        "200": 55,
+        "429": 14
       },
       "fallback_share": 1.0,
-      "mean_attempts": 1.435,
-      "provider_calls": 99,
-      "amplification": 1.435,
+      "mean_attempts": 1.232,
+      "provider_calls": 85,
+      "amplification": 1.232,
       "description": "main-large fully down"
     },
     "ratelimit": {
       "requests": 81,
-      "success_rate": 0.8519,
-      "good_rate": 0.8519,
+      "success_rate": 0.7654,
+      "good_rate": 0.7654,
       "ttft_ms": {
-        "p50": 121.9,
-        "p95": 222.1,
-        "p99": 325.5
+        "p50": 121.5,
+        "p95": 157.5,
+        "p99": 161.6
       },
       "tpot_ms": {
-        "p50": 9.67,
-        "p95": 9.91
+        "p50": 9.73,
+        "p95": 9.88
       },
       "status_codes": {
-        "200": 69,
-        "429": 12
+        "200": 62,
+        "429": 19
       },
       "fallback_share": 0.0,
-      "mean_attempts": 1.074,
-      "provider_calls": 87,
-      "amplification": 1.074,
+      "mean_attempts": 0.765,
+      "provider_calls": 62,
+      "amplification": 0.765,
       "description": "provider ITPM cut to 15k per key (429 + retry-after)"
     }
   },
   "meta": {
     "scenario": "chaos",
     "seed": 25,
-    "policy_sha256": "0a367e3577760123a7bcbd80e4dbdd76677d0df6417a4ca6ff9101cc32e2a536",
+    "policy_sha256": "aeede1cb3946cc986724d332b81f1b3ef10c0c36e548bb9397f7ddf87e976129",
     "python": "3.13.9",
     "machine": "arm64",
-    "finished_at": "2026-12-11T20:21:27+0700"
+    "finished_at": "2026-12-11T23:40:44+0700"
   }
 }
