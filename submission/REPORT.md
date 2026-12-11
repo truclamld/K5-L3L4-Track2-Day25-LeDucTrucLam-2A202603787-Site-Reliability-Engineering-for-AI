@@ -59,7 +59,15 @@ Nếu ưu tiên tốc độ phản hồi, TTFT sẽ là chỉ số được ch�
 
 ## Phần C: Công bằng giữa tenant và load shedding
 
-**C1.** Cách chọn `tenant_rate_per_s`, `tenant_burst`: _(điền)_
+**C1.** Cách chọn `tenant_rate_per_s`, `tenant_burst`:
+
+Từ baseline, có 137 request thành công (status 200) gọi được agent main-large và sinh ra 32 token. Thời gian trung bình là 439.2 ms, nên công suất tham chiếu là 6 / 0,4392 ≈ 13,7 req/s.
+
+Trong phần này, shop gửi trung bình 5 request/s, còn noisy thì tải liên tục đến hết quota của bucket. Khi chọn `tenant_rate_per_s = 7`, shop vẫn giữ 5 req/s, còn noisy sẽ tải hết quota 7 req/s. Tổng cả hai sẽ là 12 req/s, thấp hơn so với tổng công suất tải ở trên.
+
+Với tenant_burst = 5 (5 token/bucket), tỉ lệ request của shop thành công là 100% (36/36 request qua và không request nào bị 429), với p95 TTFT bằng 342,8 ms và số lượng noisy bị giới hạn là 231/305. Khi hạ burst xuống 3, tỉ lệ request thành công vẫn được giữ 100%, nhưng p95 TTFT hạ xuống còn 266,2 ms và noisy bị chặn tăng lên 233/305.
+
+Do vậy, con số được chốt là `tenant_rate_per_s = 7` và `tenant_burst = 3`.
 
 **C2.** 503 sớm so với xếp hàng, số `shop`/`noisy` trước và sau: _(điền)_
 

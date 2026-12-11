@@ -23,8 +23,8 @@ CONFIG = {
     "max_attempts": 5,               # total tries per model (1 = no retry)
     "request_timeout_s": 10.0,       # per provider call
     "max_inflight": 1000,            # gateway concurrency cap (C)
-    "tenant_rate_per_s": 1000.0,     # token-bucket refill per tenant, requests/s (C)
-    "tenant_burst": 1000,            # token-bucket capacity per tenant (C)
+    "tenant_rate_per_s": 7,     # token-bucket refill per tenant, requests/s (C)
+    "tenant_burst": 3,            # token-bucket capacity per tenant (C)
     "breaker_failure_threshold": 5,  # consecutive failures that open the breaker (B)
     "breaker_reset_s": 2.0,          # how long the breaker stays open (B)
 }
@@ -121,10 +121,24 @@ class TokenBucket:
     def __init__(self, rate_per_s: float, burst: int):
         self.rate_per_s = rate_per_s
         self.burst = burst
+        self.num_tokens = burst
         self.lock = threading.Lock()
+        self.load_time = now()
 
     def allow(self) -> bool:
-        return True
+        with self.lock:
+            current_time = now()
+            time_elapsed = current_time - self.load_time
+            self.load_time = current_time
+
+            add_tokens = (time_elapsed * self.rate_per_s)
+            self.num_tokens = min(add_tokens + self.num_tokens, self.burst)
+
+            if self.num_tokens >= 1:
+                self.num_tokens -= 1
+                return True
+            else:
+                return False
 
 
 # --------------------------------------------------------------------------
