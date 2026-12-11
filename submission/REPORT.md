@@ -1,16 +1,29 @@
 # Báo cáo Day 25: SRE cho dịch vụ LLM
 
-Họ tên: _(điền)_ · MSSV: _(điền)_ · Máy đo (CPU, số lõi, OS, Python): _(điền)_
+Họ tên: _Lê Đức Trúc Lâm_ · MSSV: _2A202603787_ · Máy đo (CPU, số lõi, OS, Python): _Apple M4 Pro, 14 lõi, macOS 27 Golden Gate, Python 3.13.9_
 
 Mọi số liệu dẫn kèm đường dẫn tệp trong `results/`.
 
 ## Phần A: SLI, SLO và baseline
 
-**A1.** SLI đã chọn và lý do tách TTFT/TPOT: _(điền)_
+**A1.** SLI đã chọn và lý do tách TTFT/TPOT:
 
-**A2.** p95 TTFT tự tính và so với `results/baseline.json`: _(điền)_
+- **p95 của TTFT** được chọn làm SLI độ trễ. Đây là số đo thời gian từ lúc gateway nhận request đến khi token đầu tiên xuất hiện. Lab tính p95 trên các request thành công và so với mục tiêu ≤ 800 ms. 
+- **success_rate** được chọn làm SLI khả dụng (availability). Chia tỉ lệ request HTTP 200 OK trên tổng reqest. Mục tiêu là ≥ 99% trong 30 ngày.
+- **tpot_ms** là chỉ số SLI bổ sung, đo thời gian trung bình trên mỗi token sau token đầu, đơn vị ms/token. Chỉ số p50 và p95 của TPOT giúp quan sát tốc độ stream
 
-**A3.** Error budget 30 ngày (phút, số request lỗi ở 300 req/phút): _(điền)_
+Lý do tách TTFT (độ trễ đến token đầu)/TPOT (thời gian trung bình trên token): 1 request nằm trong queue sẽ có thời gian chờ lâu hơn, rồi tốc độ token diễn ra nhanh. Ngược lại, 1 request khác có thể sinh ra token đầu tiên gần như lập tức, nhưng các token sau lại chậm. Hai request có thể hoàn tất cùng lúc mà người dùng vẫn trải nghiệm rất khác nhau. Nhìn riêng TTFT và TPOT giúp xác định độ chậm xuất hiện ở giai đoạn nào.
+
+**A2.** p95 TTFT tự tính và so với `results/baseline.json`:
+
+Mỗi dòng trong baseline.requests.jsonl là một request. Đã lọc được ra 137 request HTTP 200 có ttft_ms, sắp xếp TTFT tăng dần. Lab lấy phần tử ở chỉ số `min(n - 1, int(0.95 * n)) = 131`.
+
+Kết quả tính ra là p95 TFTT là 216.3 ms, khớp với ttft_ms.p95 trong `baseline.json`, chênh lệch 0 ms.
+
+**A3.** Error budget 30 ngày (phút, số request lỗi ở 300 req/phút): 
+
+30 ngày = 720 giờ = 43200 phút. Error budget là 1% => 1% x 43200 = 432 phút
+Tốc độ 300 request/phút => Số request lỗi: 432 x 300 = 129600 request lỗi.
 
 ## Phần B: Resilience dưới chaos
 
@@ -51,4 +64,4 @@ Mọi số liệu dẫn kèm đường dẫn tệp trong `results/`.
 
 ## Ghi chú dùng AI
 
-_(điền)_
+Codex được sử dụng trong bài lab này cho việc giải thích các định nghĩa như TTFT/TPOT, gợi ý cách tính và tra soát lỗi trong code. Codex không viết code hay báo cáo hộ.
